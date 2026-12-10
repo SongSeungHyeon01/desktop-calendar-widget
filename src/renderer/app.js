@@ -54,7 +54,7 @@ function todoItemsOn(ds) {
   if (!S().showTodos) return [];
   return state.todos
     .filter((t) => R.occursOn(t, ds))
-    .map((t) => ({ kind: 'todo', id: t.id, title: t.title, time: t.time, color: t.color || 'green', done: R.isDone(t, ds), start: ds, end: ds, memo: t.memo, todo: t }))
+    .map((t) => ({ kind: 'todo', id: t.id, title: t.title, time: t.time, color: t.color || 'green', done: R.isDone(t, ds), starred: !!t.starred, start: ds, end: ds, memo: t.memo, todo: t }))
     .filter((it) => S().showDone || !it.done);
 }
 
@@ -63,7 +63,9 @@ function eventItems(from, to) {
   return ext.events.filter((e) => !(e.end < from || e.start > to)).map((e) => ({ kind: 'event', ...e, done: false }));
 }
 
-const itemSort = (a, b) => (a.done - b.done) || (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title);
+// 정렬: 중요(★) → 안 끝난 것 → 시간순
+const starKey = (x) => (x.starred ? 0 : 1);
+const itemSort = (a, b) => (starKey(a) - starKey(b)) || (a.done - b.done) ||(a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title);
 
 function itemsOn(ds) {
   return [...eventItems(ds, ds), ...todoItemsOn(ds)].sort(itemSort);
@@ -74,6 +76,7 @@ function panelTodos(ds) {
   return state.todos
     .filter((t) => R.occursOn(t, ds))
     .sort((a, b) =>
+      starKey(a) - starKey(b) ||
       R.isDone(a, ds) - R.isDone(b, ds) ||
       (a.time || '99').localeCompare(b.time || '99') ||
       PRI_ORDER[a.priority || 'none'] - PRI_ORDER[b.priority || 'none'] ||
@@ -81,15 +84,15 @@ function panelTodos(ds) {
 }
 
 function chipHtml(it, ds, style = '', extra = '') {
-  const time = it.time ? `<b>${it.time}</b>` : '';
-  return `<div class="chip ${it.color} ${it.done ? 'done' : ''} ${extra}" style="${style}" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${ds}" title="${esc((it.time ? it.time + ' ' : '') + it.title)}">${time}${esc(it.title)}</div>`;
+  const time = (it.starred ? '<i class="star">★</i>' : '') + (it.time ? `<b>${it.time}</b>` : '');
+  return `<div class="chip ${it.color} ${it.done ? 'done' : ''} ${it.starred ? 'starred' : ''} ${extra}" style="${style}" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${ds}" title="${esc((it.time ? it.time + ' ' : '') + it.title)}">${time}${esc(it.title)}</div>`;
 }
 
 function cardHtml(it, ds) {
   const sub = it.time ? `${it.time}${it.endTime ? ' - ' + it.endTime : ''}` : (it.start !== it.end ? `${fmtShort(it.start)} - ${fmtShort(it.end)}` : '종일');
   const extra = it.location || (it.memo ? it.memo.split('\n')[0] : '');
   return `<div class="card ${it.color} ${it.done ? 'done' : ''}" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${ds}">
-    <div class="ct">${esc(it.title)}</div><div class="cs">${esc(sub)}${extra ? ' · ' + esc(extra) : ''}</div></div>`;
+    <div class="ct">${it.starred ? '<i class="star">★</i> ' : ''}${esc(it.title)}</div><div class="cs">${esc(sub)}${extra ? ' · ' + esc(extra) : ''}</div></div>`;
 }
 
 const fmtShort = (ds) => { const d = R.parse(ds); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -130,6 +133,7 @@ async function init() {
   $('#menuBtn').onclick = () => api.setSettings({ railLabels: !S().railLabels });
   $('#filterBtn').onclick = (e) => { e.stopPropagation(); toggleFilter(); };
   $('#closeBtn').onclick = () => api.closeWindow();
+  $('#foldBtn').onclick = () => api.toggleCollapse($('.bar').offsetHeight);
 
   $$('#rail [data-view]').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
   $('#railToday').onclick = goToday;
@@ -267,6 +271,9 @@ function render() {
 function renderChrome() {
   const s = S();
   $('#app').classList.toggle('compact', !s.railLabels);
+  $('#app').classList.toggle('collapsed', !!state.collapsed);
+  $('#foldIcon').setAttribute('d', state.collapsed ? 'm4 6 4 4 4-4' : 'm4 10 4-4 4 4');
+  $('#foldBtn').title = state.collapsed ? '펼치기' : '접기 (상단 바만 남기기)';
   $$('#rail [data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === s.view));
   $('#railLayer').classList.toggle('on', !!s.pinTop);
   $('#railLayerLabel').textContent = s.pinTop ? '맨 앞' : '맨 뒤';
@@ -363,7 +370,8 @@ function weekRowHtml(wsd, lanes, showWk, ws) {
     items.push({ ...e, col, span: last - col + 1, contL: e.start < wsd, contR: e.end > wend });
   }
   days.forEach((ds, i) => todoItemsOn(ds).forEach((t) => items.push({ ...t, col: i, span: 1 })));
-  items.sort((a, b) => b.span - a.span || itemSort(a, b));
+  // 중요(★) 할 일은 여러 날 일정보다도 먼저 → 그날 칸의 맨 위 줄
+  items.sort((a, b) => starKey(a) - starKey(b) || b.span - a.span || itemSort(a, b));
 
   // 겹치지 않게 줄(lane) 배치
   const occ = [];
@@ -543,7 +551,7 @@ function renderSearchResults() {
   const hit = (s) => String(s || '').toLowerCase().includes(q);
   const results = [];
   for (const t of state.todos) {
-    if (hit(t.title) || hit(t.memo)) results.push({ kind: 'todo', id: t.id, title: t.title, time: t.time, color: t.color || 'green', done: R.isDone(t, t.date), start: t.date, end: t.date, memo: t.memo });
+    if (hit(t.title) || hit(t.memo)) results.push({ kind: 'todo', id: t.id, title: t.title, time: t.time, color: t.color || 'green', done: R.isDone(t, t.date), starred: !!t.starred, start: t.date, end: t.date, memo: t.memo });
   }
   for (const e of ext.events) if (hit(e.title) || hit(e.memo) || hit(e.location)) results.push({ kind: 'event', ...e });
   results.sort((a, b) => a.start.localeCompare(b.start) || itemSort(a, b));
@@ -585,12 +593,14 @@ function renderTodoPanel() {
       return `<li class="todo ${t.color || 'green'} ${done ? 'done' : ''}" data-id="${t.id}">
         <span class="box" title="완료">${ICON_CHECK}</span>
         <div class="main"><div class="t">${esc(t.title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>
+        <button class="star-btn ${t.starred ? 'on' : ''}" title="${t.starred ? '중요 해제' : '중요 표시 (그날 맨 위에 표시)'}">${t.starred ? '★' : '☆'}</button>
         ${t.priority && t.priority !== 'none' ? `<span class="pri ${t.priority}"></span>` : ''}
       </li>`;
     }).join('');
     $$('.todo', ul).forEach((li) => {
       const t = state.todos.find((x) => x.id === li.dataset.id);
       $('.box', li).onclick = (e) => { e.stopPropagation(); api.toggleTodo(t.id, selected); };
+      $('.star-btn', li).onclick = (e) => { e.stopPropagation(); api.starTodo(t.id); };
       li.onclick = () => openEditor({ todo: t, date: selected });
     });
   }
@@ -659,6 +669,8 @@ function openEditor({ todo, event, date, time }) {
   f.reminder.value = t.reminder == null ? '' : String(t.reminder);
   f.priority.value = t.priority || 'none';
   f.memo.value = ro ? [event.location, event.memo].filter(Boolean).join('\n') : (t.memo || '');
+  f.starred.checked = !ro && !!t.starred;
+  $('#starField').hidden = ro;
   f.done.checked = edit.wasDone;
   $('#doneField').hidden = !todo;
   $('#doneField').lastChild.textContent = todo && t.repeat && t.repeat !== 'none' ? ` 이 날짜(${fmtShort(ds)}) 완료` : ' 완료';
@@ -697,6 +709,7 @@ async function saveEditor() {
     priority: f.priority.value,
     memo: f.memo.value,
     color: edit.color,
+    starred: f.starred.checked,
   });
   if (todo && f.done.checked !== edit.wasDone) await api.toggleTodo(todo.id, edit.date);
   selected = f.date.value && !todo ? f.date.value : selected;

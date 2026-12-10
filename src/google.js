@@ -12,12 +12,13 @@ const CAL_NAME = '데스크톱 할 일';
 const HOLIDAY_CAL = 'ko.south_korea#holiday@group.v.calendar.google.com'; // privacy-allow
 const API = 'https://www.googleapis.com/calendar/v3';
 const DONE_MARK = /^✓\s?/;
+const STAR_MARK = /^★\s?/; // 중요 표시. 휴대폰에서 제목 앞에 ★ 를 붙여도 중요로 인식
 
 // 위젯 색상 ↔ Google 일정 색상(colorId)
 const COLOR_TO_GID = { green: '10', blue: '9', orange: '6', red: '11', purple: '3', teal: '7', gray: '8' };
 const GID_TO_COLOR = { 1: 'purple', 2: 'green', 3: 'purple', 4: 'red', 5: 'orange', 6: 'orange', 7: 'teal', 8: 'gray', 9: 'blue', 10: 'green', 11: 'red' };
 
-const b64url =(buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul';
 
 class Google {
@@ -226,7 +227,7 @@ class Google {
   // ───── 할 일 ↔ 일정 변환 ─────
   toEvent(t) {
     const ev = {
-      summary: (t.done && (!t.repeat || t.repeat === 'none') ? '✓ ' : '') + t.title,
+      summary: (t.done && (!t.repeat || t.repeat === 'none') ? '✓ ' : '') + (t.starred ? '★ ' : '') + t.title,
       description: t.memo || '',
       colorId: COLOR_TO_GID[t.color] || COLOR_TO_GID.green,
       extendedProperties: { private: { gcPriority: t.priority || 'none', gcDoneDates: JSON.stringify(t.doneDates || []) } },
@@ -249,6 +250,8 @@ class Google {
     let title = ev.summary || '(제목 없음)';
     const done = DONE_MARK.test(title);
     title = title.replace(DONE_MARK, '');
+    const starred = STAR_MARK.test(title);
+    title = title.replace(STAR_MARK, '');
     let date;
     let time = null;
     if (ev.start && ev.start.date) {
@@ -279,6 +282,7 @@ class Google {
       priority: p.gcPriority || 'none',
       memo: ev.description || '',
       color: GID_TO_COLOR[ev.colorId] || 'green',
+      starred,
     };
   }
 

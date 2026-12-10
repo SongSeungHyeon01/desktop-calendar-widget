@@ -22,6 +22,7 @@
         <button class="tile" id="filterBtn" title="표시 항목"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg></button>
         <button class="tile" id="menuBtn" title="메뉴 글자 표시/숨기기"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg></button>
       </div>
+      <button class="win-fold" id="foldBtn" title="접기"><svg viewBox="0 0 16 16"><path id="foldIcon" d="m4 10 4-4 4 4"/></svg></button>
       <button class="win-close" id="closeBtn" title="닫기 (트레이에서 계속 실행 · Ctrl+Alt+K로 다시 열기)"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
     </header>
 
@@ -83,6 +84,7 @@
         <div class="f">색상
           <div class="swatches" id="swatches"></div>
         </div>
+        <label class="switch" id="starField"><input type="checkbox" name="starred" /><span class="track"></span>★ 중요 (그날 맨 위에 표시)</label>
         <hr />
         <label class="switch"><input type="checkbox" name="allDay" /><span class="track"></span>종일</label>
         <div class="f-row">

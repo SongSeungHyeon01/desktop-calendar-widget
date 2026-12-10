@@ -80,7 +80,7 @@ function createWindow() {
   win = new BrowserWindow({
     ...validBounds(store.data.bounds),
     minWidth: 480,
-    minHeight: 380,
+    minHeight: store.data.collapsed ? 40 : 380,
     frame: false,
     show: false,
     skipTaskbar: true,
@@ -104,14 +104,19 @@ function createWindow() {
     pin = new DesktopPin(win);
     pin.blur(!!s.glass);
     applyPinTop();
+    if (store.data.collapsed) setCollapsed(true);
     applyLock();
     if (process.env.GC_START_FRONT) setFront(true);
   });
-  // 핀(항상 위) 상태가 아니면, 클릭해서 활성화돼도 다시 맨 뒤로 보냅니다.
-  const toBottom = () => { if (!front && !store.data.settings.pinTop) setTimeout(() => pin && pin.bottom(), 30); };
-  win.on('focus', toBottom);
-  win.on('show', toBottom);
-  win.on('blur', () => { if (front) setFront(false); });
+  // 맨 뒤 모드: 캘린더를 클릭하면 맨 앞으로 꺼내고, 다른 창이나 바탕화면을 클릭하면 다시 맨 뒤로 보냅니다.
+  win.on('focus', () => { if (!store.data.settings.pinTop) win.moveTop(); });
+  win.on('blur', () => {
+    if (front) { setFront(false); return; }
+    if (!store.data.settings.pinTop) setTimeout(() => pin && pin.bottom(), 30);
+  });
+  win.on('show', () => {
+    if (!front && !store.data.settings.pinTop && !win.isFocused()) setTimeout(() => pin && pin.bottom(), 30);
+  });
 
   const saveBounds = () => { store.data.bounds = win.getBounds(); store.save(); };
   win.on('moved', saveBounds);
@@ -126,11 +131,32 @@ function applyPinTop() {
   if (!on && pin) pin.bottom();
 }
 
-// 잠금: 위치·크기를 고정해서 실수로 옮겨지지 않게
+// 잠금(핀): 위치·크기를 고정해서 실수로 옮겨지지 않게
 function applyLock() {
   const locked = !!store.data.settings.lockPosition;
   win.setMovable(!locked);
-  win.setResizable(!locked);
+  win.setResizable(!locked && !store.data.collapsed);
+}
+
+// 접기: 창을 상단 바 높이만 남기고 접었다가 다시 펼칩니다. (상태는 재시작 후에도 유지)
+const MIN_W = 480, MIN_H = 380;
+function setCollapsed(on, barHeight) {
+  const b = win.getBounds();
+  if (on) {
+    if (!store.data.collapsed) store.data.expandedHeight = b.height;
+    store.data.collapsed = true;
+    store.data.collapsedHeight = Math.max(40, Math.round(barHeight || store.data.collapsedHeight || 52));
+    win.setMinimumSize(MIN_W, store.data.collapsedHeight);
+    win.setBounds({ x: b.x, y: b.y, width: b.width, height: store.data.collapsedHeight });
+  } else {
+    store.data.collapsed = false;
+    win.setMinimumSize(MIN_W, MIN_H);
+    win.setBounds({ x: b.x, y: b.y, width: b.width, height: Math.max(MIN_H, store.data.expandedHeight || 680) });
+  }
+  applyLock();
+  store.data.bounds = win.getBounds();
+  store.save();
+  broadcast();
 }
 
 // 잠깐 앞으로 가져오기 (Ctrl+Alt+K). 다른 곳을 클릭하면 원래 상태(맨 뒤)로 돌아갑니다.
@@ -222,6 +248,7 @@ function publicState() {
     google: google.status(),
     front,
     fake: TEST_MODE && !!process.env.GC_FAKE_EVENTS,
+    collapsed: !!store.data.collapsed,
   };
 }
 
@@ -311,6 +338,7 @@ ipcMain.handle('todo:save', (_e, t) => {
     priority: PRIORITIES.includes(t.priority) ? t.priority : 'none',
     memo: String(t.memo || '').slice(0, 5000),
     color: COLORS.includes(t.color) ? t.color : 'green',
+    starred: !!t.starred,
   };
   const existing = t.id && store.data.todos.find((x) => x.id === t.id);
   if (existing) Object.assign(existing, clean, { updatedAt: Date.now(), dirty: true });
@@ -337,6 +365,16 @@ ipcMain.handle('todo:toggle', (_e, id, date) => {
     set.has(date) ? set.delete(date) : set.add(date);
     t.doneDates = [...set].sort();
   }
+  t.updatedAt = Date.now();
+  t.dirty = true;
+  changed();
+});
+
+// 중요(★) 표시 켜기/끄기
+ipcMain.handle('todo:star', (_e, id) => {
+  const t = store.data.todos.find((x) => x.id === id);
+  if (!t) return;
+  t.starred = !t.starred;
   t.updatedAt = Date.now();
   t.dirty = true;
   changed();
@@ -391,6 +429,7 @@ ipcMain.handle('win:close', () => {
     new Notification({ title: 'Glass Calendar는 트레이에서 계속 실행 중이에요', body: '트레이 아이콘이나 Ctrl+Alt+K로 다시 열 수 있어요. 완전히 끄려면 트레이 메뉴의 종료를 누르세요.', icon: ICON }).show();
   }
 });
+ipcMain.handle('win:collapse', (_e, barHeight) => setCollapsed(!store.data.collapsed, barHeight));
 ipcMain.handle('app:quit', () => { quitting = true; app.quit(); });
 // 투명 창은 Windows에서 가장자리 크기 조절이 잘 안 돼서, 오른쪽 아래 손잡이로 조절합니다.
 ipcMain.handle('win:setSize', (_e, w, h) => {
