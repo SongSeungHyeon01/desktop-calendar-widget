@@ -1,0 +1,43 @@
+{
+  "name": "glass-calendar",
+  "productName": "Glass Calendar",
+  "version": "1.0.0",
+  "description": "바탕화면 위젯 캘린더 (반투명 유리 효과 + 할 일 + Google 캘린더 동기화)",
+  "author": "Glass Calendar",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.glasscalendar.app",
+    "productName": "Glass Calendar",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Glass Calendar",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

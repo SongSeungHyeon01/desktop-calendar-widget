@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+  <title>Glass Calendar</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- 상단: 이동 버튼 + 큰 제목 + 동작 버튼 (빈 곳을 끌면 창 이동) -->
+    <header class="bar">
+      <div class="nav">
+        <button class="sq" id="prev" title="이전"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+        <button class="sq" id="next" title="다음"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+        <h1 id="title"></h1>
+        <span class="sync-state" id="syncState"></span>
+      </div>
+      <div class="actions-top">
+        <button class="tile" id="addBtn" title="새 할 일"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+        <button class="tile" id="todoBtn" title="할 일 패널"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="m5 8 2 2 4-4"/></svg></button>
+        <button class="tile" id="filterBtn" title="표시 항목"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg></button>
+        <button class="tile" id="menuBtn" title="메뉴 글자 표시/숨기기"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg></button>
+      </div>
+      <button class="win-close" id="closeBtn" title="닫기 (트레이에서 계속 실행 · Ctrl+Alt+K로 다시 열기)"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+    </header>
+
+    <div class="body">
+      <main class="view" id="view"></main>
+      <aside class="todo-panel" id="todoPanel">
+        <div class="tp-head">
+          <h2 id="tpTitle"></h2>
+          <span class="tp-hol" id="tpHoliday"></span>
+        </div>
+        <ul class="todos" id="todoList"></ul>
+        <div class="events" id="eventList"></div>
+        <form class="add" id="addForm">
+          <input id="addInput" placeholder="할 일 추가 후 Enter" autocomplete="off" maxlength="500" />
+        </form>
+      </aside>
+    </div>
+
+    <!-- 오른쪽 세로 메뉴 -->
+    <nav class="rail" id="rail">
+      <button data-view="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span>찾기</span></button>
+      <button data-view="day"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M5.5 3v10M10.5 3v10"/></svg><span>일</span></button>
+      <button data-view="week"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M6.2 3v10M9.8 3v10"/></svg><span>주</span></button>
+      <button data-view="month"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1"/><path d="M2.5 8h11"/></svg><span>월</span></button>
+      <button data-view="year"><svg viewBox="0 0 16 16"><path d="M3 3h2v2H3zM7 3h2v2H7zM11 3h2v2h-2zM3 7h2v2H3zM7 7h2v2H7zM11 7h2v2h-2zM3 11h2v2H3zM7 11h2v2H7zM11 11h2v2h-2z"/></svg><span>년</span></button>
+      <button data-view="list"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span>목록</span></button>
+      <hr />
+      <button id="railToday"><svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/><rect x="5.5" y="8.5" width="2.5" height="2.5"/></svg><span>오늘</span></button>
+      <div class="rail-spacer"></div>
+      <button id="railSync"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5"/></svg><span>동기화</span></button>
+      <button id="railLayer"><svg viewBox="0 0 16 16"><rect class="lyr-back" x="2.5" y="2.5" width="8" height="8" rx="1"/><rect class="lyr-front" x="5.5" y="5.5" width="8" height="8" rx="1"/></svg><span id="railLayerLabel">맨 뒤</span></button>
+      <button id="railPin"><svg viewBox="0 0 16 16"><path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5"/></svg><span>핀</span></button>
+      <button id="railSettings"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>설정</span></button>
+    </nav>
+
+    <!-- 표시 항목 필터 -->
+    <div class="popover" id="filterPop" hidden>
+      <label><input type="checkbox" data-key="showTodos" /> 할 일</label>
+      <label><input type="checkbox" data-key="showDone" /> 완료한 할 일</label>
+      <label><input type="checkbox" data-key="showGoogleEvents" /> Google 캘린더 일정</label>
+      <label><input type="checkbox" data-key="showHolidays" /> 공휴일</label>
+      <label><input type="checkbox" data-key="weekNumbers" /> 주 번호</label>
+    </div>
+
+    <!-- 왼쪽에서 나오는 편집 패널 -->
+    <section class="editor" id="editor" aria-hidden="true">
+      <div class="ed-bar">
+        <button class="ed-icon" id="edClose" title="닫기"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+        <span class="spacer"></span>
+        <button class="ed-icon labeled" id="edDelete" title="삭제"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg><span>삭제</span></button>
+        <button class="ed-icon labeled" id="edSave" title="저장"><svg viewBox="0 0 16 16"><path d="M3 2.5h8l2 2v9H3z"/><path d="M5.5 2.5v3h5v-3M5 13.5v-4h6v4"/></svg><span>저장</span></button>
+      </div>
+      <div class="ed-tabs"><h3 id="edHeading">새 할 일</h3></div>
+      <form class="ed-body" id="edForm" autocomplete="off">
+        <p class="ed-note" id="edNote" hidden></p>
+        <label class="f">제목
+          <input name="title" maxlength="500" required />
+        </label>
+        <div class="f">색상
+          <div class="swatches" id="swatches"></div>
+        </div>
+        <hr />
+        <label class="switch"><input type="checkbox" name="allDay" /><span class="track"></span>종일</label>
+        <div class="f-row">
+          <label class="f grow">날짜<input type="date" name="date" required /></label>
+          <label class="f" id="timeField">시간<input type="time" name="time" /></label>
+          <label class="f" id="endTimeField" hidden>종료<input type="time" name="endTime" disabled /></label>
+        </div>
+        <label class="switch"><input type="checkbox" name="repeatOn" /><span class="track"></span>반복</label>
+        <label class="f" id="repeatField">반복 주기
+          <select name="repeat">
+            <option value="daily">매일</option>
+            <option value="weekly">매주</option>
+            <option value="monthly">매월</option>
+            <option value="yearly">매년</option>
+          </select>
+        </label>
+        <hr />
+        <div class="f-row">
+          <label class="f grow">알림
+            <select name="reminder">
+              <option value="">없음</option>
+              <option value="0">정각</option>
+              <option value="5">5분 전</option>
+              <option value="10">10분 전</option>
+              <option value="15">15분 전</option>
+              <option value="30">30분 전</option>
+              <option value="60">1시간 전</option>
+              <option value="1440">하루 전</option>
+            </select>
+          </label>
+          <label class="f grow">중요도
+            <select name="priority">
+              <option value="none">보통</option>
+              <option value="low">낮음</option>
+              <option value="mid">중간</option>
+              <option value="high">높음</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint" id="reminderHint">알림은 시간을 정한 할 일에만 울립니다.</p>
+        <label class="f">메모<textarea name="memo" rows="4" maxlength="5000"></textarea></label>
+        <label class="check" id="doneField"><input type="checkbox" name="done" /> 완료</label>
+      </form>
+    </section>
+
+    <div class="grip" id="grip" title="끌어서 크기 조절"></div>
+  </div>
+
+  <!-- 설정 -->
+  <dialog id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <h3>설정</h3>
+      <fieldset>
+        <legend>모양</legend>
+        <div class="row">
+          <label>테마
+            <select name="theme"><option value="dark">다크</option><option value="light">라이트</option></select>
+          </label>
+          <label>주 시작
+            <select name="weekStart"><option value="0">일요일</option><option value="1">월요일</option></select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" name="glass" /> 흐릿한 유리 효과</label>
+        <label>배경 진하기 <output id="tintOut"></output>
+          <input type="range" name="tint" min="0" max="100" step="1" />
+        </label>
+        <label>창 전체 투명도 <output id="opacityOut"></output>
+          <input type="range" name="opacity" min="30" max="100" step="1" />
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>달력</legend>
+        <label>할 일 있는 날짜 표시 (날짜 옆)
+          <select name="indicator"><option value="dot">점</option><option value="count">개수</option><option value="off">끄기</option></select>
+        </label>
+        <label class="check"><input type="checkbox" name="showHolidays" /> 한국 공휴일 표시</label>
+        <label class="check"><input type="checkbox" name="showGoogleEvents" /> Google 캘린더 일정도 표시</label>
+        <label class="check"><input type="checkbox" name="weekNumbers" /> 주 번호 표시</label>
+      </fieldset>
+      <fieldset>
+        <legend>동작</legend>
+        <label class="check"><input type="checkbox" name="carryOver" /> 못 끝낸 할 일을 오늘로 넘기기</label>
+        <label class="check"><input type="checkbox" name="notify" /> 알림 켜기</label>
+        <label class="check"><input type="checkbox" name="autoStart" /> 컴퓨터 켤 때 자동 실행</label>
+        <label>창 위치
+          <select name="pinTop"><option value="false">맨 뒤 (바탕화면 위)</option><option value="true">맨 앞 (항상 위)</option></select>
+        </label>
+        <label class="check"><input type="checkbox" name="lockPosition" /> 핀: 위치·크기 고정 (마우스로 못 움직이게)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Google 캘린더 연결</legend>
+        <p class="hint" id="googleStatus"></p>
+        <div id="credBox">
+          <label>Client ID<input name="clientId" autocomplete="off" spellcheck="false" /></label>
+          <label>Client Secret<input name="clientSecret" type="password" autocomplete="off" placeholder="저장됨 (바꿀 때만 입력)" /></label>
+        </div>
+        <div class="actions left">
+          <button type="button" class="primary" id="googleConnect">연결</button>
+          <button type="button" id="googleSyncNow">지금 동기화</button>
+          <button type="button" class="danger" id="googleDisconnect">연결 해제</button>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="danger" id="quitApp">앱 완전히 종료</button>
+        <span class="spacer"></span>
+        <button type="submit" class="primary">닫기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../shared/recur.js"></script>
+  <script src="../shared/holidays.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

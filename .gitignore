@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+
+# 로컬 도구 설정 (개인 설정이 들어갈 수 있음)
+.claude/
+.omc/
+
+# 비밀값
+.env
+*.pem
+google-credentials*.json
+
+# 의존성 잠금 파일 (외부 패키지 메타데이터 포함)
+package-lock.json
