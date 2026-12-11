@@ -15,7 +15,9 @@ app.setPath('userData', TEST_MODE ? process.env.GC_USER_DATA : path.join(app.get
 const ICON = path.join(__dirname, '..', 'assets', 'icon.png');
 const FRONT_SHORTCUT = 'Control+Alt+K';
 
-app.setAppUserModelId('GlassCalendar');
+// 설치된 앱과 개발 실행(npm start)의 앱 ID를 나눕니다.
+// 같으면 개발 실행이 시작 메뉴에 'Electron' 바로가기를 만들고, Windows 검색에 앱 이름이 'Electron'으로 보이게 됩니다.
+app.setAppUserModelId(app.isPackaged ? 'GlassCalendar' : 'GlassCalendar.dev');
 
 let win = null;
 let tray = null;

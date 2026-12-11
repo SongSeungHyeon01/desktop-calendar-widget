@@ -33,7 +33,7 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
+      "createDesktopShortcut": false,
       "createStartMenuShortcut": true,
       "shortcutName": "Glass Calendar",
       "artifactName": "Glass-Calendar-Setup-${version}.${ext}",

@@ -14,7 +14,7 @@ Google 캘린더 연동을 쓰려면 아래 "Google 캘린더 연결"에 따라 
 
 소스에서 직접 만들 때는 `npm run dist`로 생긴 `dist\Glass-Calendar-Setup-x.y.z.exe`로 설치합니다. 설치하면 다음이 준비됩니다.
 
-- 바탕화면과 시작 메뉴에 **Glass Calendar** 바로가기가 생깁니다.
+- 시작 메뉴에 **Glass Calendar**가 등록되어 Windows 검색으로 찾을 수 있습니다. (바탕화면 바로가기는 만들지 않습니다)
 - 컴퓨터를 켤 때 설치된 앱이 자동으로 실행됩니다. 설정에서 끌 수 있습니다.
 - 설치 위치: `%LOCALAPPDATA%\Programs\Glass Calendar`
 - 제거: Windows 설정 → 앱에서 Glass Calendar를 제거합니다. 할 일 데이터는 지워지지 않습니다.
