@@ -21,7 +21,6 @@ const DEFAULT_SETTINGS = {
   todoPanelWidth: 250,    // 할 일 패널 너비 (경계선을 끌어서 조절)
   showTodos: true,        // 달력에 할 일 표시
   showDone: true,         // 완료한 할 일도 표시
-  weekNumbers: true,      // 주 번호 표시
   railLabels: true,       // 오른쪽 메뉴 글자 표시
 };
 

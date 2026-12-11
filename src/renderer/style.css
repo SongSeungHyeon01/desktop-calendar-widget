@@ -273,17 +273,6 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 
 .m-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wk-row { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--line); }
-.wk-num {
-  width: 34px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  background: var(--band);
-  color: var(--muted);
-  font-size: 22px;
-  font-weight: 300;
-}
-.wk-num span { transform: rotate(-90deg); white-space: nowrap; }
 .wk-days {
   flex: 1;
   min-width: 0;
@@ -361,19 +350,18 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   background: var(--line);
 }
 .mini { background: rgba(var(--tint), 0.35); padding: 12px 12px 14px; }
-.mini h4 { margin: 0 0 6px 22px; font-size: 17px; font-weight: 400; cursor: pointer; }
+.mini h4 { margin: 0 0 6px 4px; font-size: 17px; font-weight: 400; cursor: pointer; }
 .mini h4:hover { color: var(--accent); }
 .mini table { border-collapse: separate; border-spacing: 1px 2px; width: 100%; table-layout: fixed; }
 .mini th { font-size: 10.5px; font-weight: 400; color: var(--muted); }
 .mini th.sun { color: var(--sun); } .mini th.sat { color: var(--sat); }
 .mini td { text-align: center; font-size: 11.5px; height: 19px; border-radius: 3px; cursor: pointer; }
-.mini td.wn { color: var(--faint); font-size: 9.5px; cursor: default; width: 20px; }
 .mini td.out { visibility: hidden; }
 .mini td.sun, .mini td.holiday { color: var(--sun); }
 .mini td.has { background: var(--c); color: #fff; }
 .mini td.today { box-shadow: inset 0 0 0 1.5px var(--today); }
 .mini td.selected { outline: 1.5px solid var(--accent); }
-.mini td:not(.wn):hover { filter: brightness(1.15); background-color: var(--hover); }
+.mini td:hover { filter: brightness(1.15); background-color: var(--hover); }
 .mini td.has:hover { background: var(--c); }
 
 /* ═════════ 목록 보기 ═════════ */
@@ -624,3 +612,8 @@ dialog legend { font-size: 11px; color: var(--muted); padding-right: 8px; }
 .actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .actions button.danger { color: var(--sun); }
 .actions button[hidden], #credBox[hidden] { display: none; }
+
+/* 내년 12월 31일 이후 칸 */
+.day-bg.beyond { background: transparent; pointer-events: none; }
+.sq:disabled { opacity: 0.3; cursor: default; }
+.sq:disabled:hover { color: var(--muted); background: var(--tile); }

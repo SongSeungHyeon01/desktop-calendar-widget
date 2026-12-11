@@ -25,14 +25,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const diffDays = (a, b) => Math.round((R.parse(b) - R.parse(a)) / 86400000);
 function monthOf(ds) { const d = R.parse(ds); return { y: d.getFullYear(), m: d.getMonth() }; }
 
-function isoWeek(ds) {
-  const d = R.parse(ds);
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const day = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - day);
-  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  return Math.ceil(((t - y0) / 86400000 + 1) / 7);
-}
+// 볼 수 있는 범위: 내년 12월 31일까지
+const MAX_YEAR = () => new Date().getFullYear() + 1;
+const MAX_DATE = () => `${MAX_YEAR()}-12-31`;
+const clampDate = (ds) => (ds > MAX_DATE() ? MAX_DATE() : ds);
 
 function weekStartOf(ds) {
   const off = (R.parse(ds).getDay() - Number(S().weekStart || 0) + 7) % 7;
@@ -219,7 +215,21 @@ function goToday() {
   loadExternal();
 }
 
+// 다음으로 더 갈 수 있는지 (내년 12월까지만)
+function canGoNext() {
+  const max = MAX_DATE();
+  switch (S().view) {
+    case 'month': return anchor.y < MAX_YEAR() || (anchor.y === MAX_YEAR() && anchor.m < 11);
+    case 'year': return anchor.y < MAX_YEAR();
+    case 'week': return R.addDays(weekStartOf(selected), 7) <= max;
+    case 'day': return selected < max;
+    case 'list': return selected < max;
+    default: return false;
+  }
+}
+
 function navigate(dir) {
+  if (dir > 0 && !canGoNext()) return;
   switch (S().view) {
     case 'month': {
       const d = new Date(anchor.y, anchor.m + dir, 1);
@@ -227,9 +237,9 @@ function navigate(dir) {
       break;
     }
     case 'year': anchor = { y: anchor.y + dir, m: anchor.m }; break;
-    case 'week': selected = R.addDays(selected, 7 * dir); break;
-    case 'day': selected = R.addDays(selected, dir); break;
-    case 'list': selected = R.addDays(selected, 30 * dir); anchor = monthOf(selected); break;
+    case 'week': selected = clampDate(R.addDays(selected, 7 * dir)); break;
+    case 'day': selected = clampDate(R.addDays(selected, dir)); break;
+    case 'list': selected = clampDate(R.addDays(selected, 30 * dir)); anchor = monthOf(selected); break;
     default: return;
   }
   render();
@@ -308,6 +318,9 @@ function renderHeader() {
   else title = '<b>찾기</b>';
   $('#title').innerHTML = title;
   $('#prev').hidden = $('#next').hidden = v === 'search';
+  $('#next').disabled = !canGoNext();
+  $('#next').title = canGoNext() ? '다음' : `${MAX_YEAR()}년 12월까지만 볼 수 있어요`;
+  $('#edForm').date.max = MAX_DATE();
 
   const g = state.google;
   const st = $('#syncState');
@@ -341,10 +354,8 @@ function renderView() {
 function renderMonth(el) {
   const ws = Number(S().weekStart || 0);
   const start = monthGridStart(anchor.y, anchor.m);
-  const showWk = !!S().weekNumbers;
   const wide = el.clientWidth > 620;
-  const cols = (showWk ? '34px ' : '') + 'repeat(7, minmax(0, 1fr))';
-  el.innerHTML = `<div class="m-head" style="grid-template-columns:${cols}">${showWk ? '<span></span>' : ''}${
+  el.innerHTML = `<div class="m-head" style="grid-template-columns:repeat(7, minmax(0, 1fr))">${
     [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const d = (i + ws) % 7;
       return `<span class="${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}">${wide ? WEEK_FULL[d] : WEEK[d]}</span>`;
@@ -353,7 +364,7 @@ function renderMonth(el) {
   const rowH = body.clientHeight / 6;
   const lanes = Math.max(0, Math.floor((rowH - 28) / 19));
   let html = '';
-  for (let w = 0; w < 6; w++) html += weekRowHtml(R.addDays(start, w * 7), lanes, showWk, ws);
+  for (let w = 0; w < 6; w++) html += weekRowHtml(R.addDays(start, w * 7), lanes);
   body.innerHTML = html;
 
   $$('.day-bg', body).forEach((c) => {
@@ -366,16 +377,19 @@ function renderMonth(el) {
   bindItems(body);
 }
 
-function weekRowHtml(wsd, lanes, showWk, ws) {
+function weekRowHtml(wsd, lanes) {
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => R.addDays(wsd, i));
-  const wend = days[6];
+  const max = MAX_DATE();
+  const wend = days[6] > max ? max : days[6]; // 내년 12월 31일 이후 칸은 비워 둠
   const items = [];
-  for (const e of eventItems(wsd, wend)) {
-    const col = Math.max(0, diffDays(wsd, e.start));
-    const last = Math.min(6, diffDays(wsd, e.end));
-    items.push({ ...e, col, span: last - col + 1, contL: e.start < wsd, contR: e.end > wend });
+  if (wsd <= max) {
+    for (const e of eventItems(wsd, wend)) {
+      const col = Math.max(0, diffDays(wsd, e.start));
+      const last = Math.min(diffDays(wsd, wend), diffDays(wsd, e.end));
+      items.push({ ...e, col, span: last - col + 1, contL: e.start < wsd, contR: e.end > wend });
+    }
   }
-  days.forEach((ds, i) => todoItemsOn(ds).forEach((t) => items.push({ ...t, col: i, span: 1 })));
+  days.forEach((ds, i) => { if (ds <= max) todoItemsOn(ds).forEach((t) => items.push({ ...t, col: i, span: 1 })); });
   // 중요(★) 할 일은 여러 날 일정보다도 먼저 → 그날 칸의 맨 위 줄
   items.sort((a, b) => starKey(a) - starKey(b) || b.span - a.span || itemSort(a, b));
 
@@ -401,6 +415,7 @@ function weekRowHtml(wsd, lanes, showWk, ws) {
   const today = R.today();
   const indicator = S().indicator;
   const bg = days.map((ds, i) => {
+    if (ds > max) return `<div class="day-bg beyond" style="grid-column:${i + 1}"></div>`;
     const d = R.parse(ds);
     const hol = holidayOf(ds);
     const cls = ['day-bg',
@@ -423,8 +438,7 @@ function weekRowHtml(wsd, lanes, showWk, ws) {
   }).join('');
 
   const tmpl = `28px ${lanes ? `repeat(${lanes}, 19px) ` : ''}1fr`;
-  const wk = showWk ? `<div class="wk-num"><span>${isoWeek(R.addDays(wsd, ws === 0 ? 1 : 0))}</span></div>` : '';
-  return `<div class="wk-row">${wk}<div class="wk-days" style="grid-template-rows:${tmpl}">${bg}${chips}</div></div>`;
+  return `<div class="wk-row"><div class="wk-days" style="grid-template-rows:${tmpl}">${bg}${chips}</div></div>`;
 }
 
 // ───────── 주 보기 ─────────
@@ -481,13 +495,13 @@ function miniHtml(y, m) {
   const dim = new Date(y, m + 1, 0).getDate();
   const weeks = Math.ceil((diffDays(start, R.fmt(new Date(y, m, 1))) + dim) / 7);
   const today = R.today();
-  let head = '<tr><th></th>';
+  let head = '<tr>';
   for (let i = 0; i < 7; i++) { const d = (i + ws) % 7; head += `<th class="${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}">${WEEK[d]}</th>`; }
   head += '</tr>';
   let rows = '';
   for (let w = 0; w < weeks; w++) {
     const wsd = R.addDays(start, w * 7);
-    rows += `<tr><td class="wn">${isoWeek(R.addDays(wsd, ws === 0 ? 1 : 0))}</td>`;
+    rows += '<tr>';
     for (let i = 0; i < 7; i++) {
       const ds = R.addDays(wsd, i);
       const d = R.parse(ds);
@@ -787,7 +801,7 @@ function setupGrip() {
 }
 
 // ═════════ 설정 ═════════
-const SETTING_KEYS = ['theme', 'weekStart', 'glass', 'tint', 'opacity', 'indicator', 'showHolidays', 'showGoogleEvents', 'weekNumbers', 'carryOver', 'notify', 'autoStart', 'pinTop', 'lockPosition'];
+const SETTING_KEYS = ['theme', 'weekStart', 'glass', 'tint', 'opacity', 'indicator', 'showHolidays', 'showGoogleEvents', 'carryOver', 'notify', 'autoStart', 'pinTop', 'lockPosition'];
 
 function setupSettingsDialog() {
   const f = $('#settingsForm');
