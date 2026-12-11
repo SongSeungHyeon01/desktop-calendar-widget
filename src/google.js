@@ -346,7 +346,7 @@ class Google {
       if (!ev.start) continue;
       const fields = this.fromEvent(ev);
       const updatedAt = Date.parse(ev.updated) || Date.now();
-      if (!t) todos.push({ id: crypto.randomUUID(), ...fields, gid: ev.id, updatedAt, dirty: false });
+      if (!t) todos.push({ id: crypto.randomUUID(), ...fields, gid: ev.id, createdAt: Date.parse(ev.created) || updatedAt, updatedAt, dirty: false });
       else if (!t.dirty) Object.assign(t, fields, { updatedAt });
     }
     if (result.nextSyncToken) this.g.syncToken = result.nextSyncToken;

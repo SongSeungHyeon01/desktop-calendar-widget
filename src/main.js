@@ -342,7 +342,7 @@ ipcMain.handle('todo:save', (_e, t) => {
   };
   const existing = t.id && store.data.todos.find((x) => x.id === t.id);
   if (existing) Object.assign(existing, clean, { updatedAt: Date.now(), dirty: true });
-  else store.data.todos.push({ id: crypto.randomUUID(), ...clean, done: false, doneDates: [], gid: null, updatedAt: Date.now(), dirty: true });
+  else store.data.todos.push({ id: crypto.randomUUID(), ...clean, done: false, doneDates: [], gid: null, createdAt: Date.now(), updatedAt: Date.now(), dirty: true });
   changed();
 });
 

@@ -1,7 +1,7 @@
 {
   "name": "glass-calendar",
   "productName": "Glass Calendar",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "바탕화면 위젯 캘린더 (반투명 유리 효과 + 할 일 + Google 캘린더 동기화)",
   "author": "Glass Calendar",
   "main": "src/main.js",

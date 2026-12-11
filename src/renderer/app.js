@@ -7,7 +7,6 @@ const WEEK_FULL = WEEK.map((w) => w + '요일');
 const COLORS = ['green', 'blue', 'orange', 'red', 'purple', 'teal', 'gray'];
 const COLOR_NAME = { green: '초록', blue: '파랑', orange: '주황', red: '빨강', purple: '보라', teal: '청록', gray: '회색' };
 const REPEAT_LABEL = { daily: '매일', weekly: '매주', monthly: '매월', yearly: '매년' };
-const PRI_ORDER = { high: 0, mid: 1, low: 2, none: 3 };
 const ICON_CHECK = '<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>';
 const ICON_REPEAT = '<svg viewBox="0 0 16 16"><path d="M3 7a5 5 0 0 1 9-2.5M13 9a5 5 0 0 1-9 2.5M12 2v2.5H9.5M4 14v-2.5h2.5"/></svg>';
 const ICON_BELL = '<svg viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 14h3"/></svg>';
@@ -65,7 +64,16 @@ function eventItems(from, to) {
 
 // 정렬: 중요(★) → 안 끝난 것 → 시간순
 const starKey = (x) => (x.starred ? 0 : 1);
-const itemSort = (a, b) => (starKey(a) - starKey(b)) || (a.done - b.done) ||(a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title);
+// 할 일은 추가한 순서대로(먼저 추가한 게 위) 쌓입니다. createdAt이 없는 예전 할 일은 updatedAt으로 대신합니다.
+const createdOf = (t) => (t ? (t.createdAt ?? t.updatedAt ?? 0) : 0);
+// 정렬: ★ 중요 → Google 일정(시간순) → 할 일(추가한 순서)
+const itemSort = (a, b) => {
+  const s = starKey(a) - starKey(b);
+  if (s) return s;
+  if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1;
+  if (a.kind === 'event') return (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title);
+  return createdOf(a.todo) - createdOf(b.todo);
+};
 
 function itemsOn(ds) {
   return [...eventItems(ds, ds), ...todoItemsOn(ds)].sort(itemSort);
@@ -75,12 +83,7 @@ function itemsOn(ds) {
 function panelTodos(ds) {
   return state.todos
     .filter((t) => R.occursOn(t, ds))
-    .sort((a, b) =>
-      starKey(a) - starKey(b) ||
-      R.isDone(a, ds) - R.isDone(b, ds) ||
-      (a.time || '99').localeCompare(b.time || '99') ||
-      PRI_ORDER[a.priority || 'none'] - PRI_ORDER[b.priority || 'none'] ||
-      (a.updatedAt || 0) - (b.updatedAt || 0));
+    .sort((a, b) => starKey(a) - starKey(b) || createdOf(a) - createdOf(b));
 }
 
 function chipHtml(it, ds, style = '', extra = '') {
@@ -554,7 +557,7 @@ function renderSearchResults() {
   const hit = (s) => String(s || '').toLowerCase().includes(q);
   const results = [];
   for (const t of state.todos) {
-    if (hit(t.title) || hit(t.memo)) results.push({ kind: 'todo', id: t.id, title: t.title, time: t.time, color: t.color || 'green', done: R.isDone(t, t.date), starred: !!t.starred, start: t.date, end: t.date, memo: t.memo });
+    if (hit(t.title) || hit(t.memo)) results.push({ kind: 'todo', id: t.id, title: t.title, time: t.time, color: t.color || 'green', done: R.isDone(t, t.date), starred: !!t.starred, start: t.date, end: t.date, memo: t.memo, todo: t });
   }
   for (const e of ext.events) if (hit(e.title) || hit(e.memo) || hit(e.location)) results.push({ kind: 'event', ...e });
   results.sort((a, b) => a.start.localeCompare(b.start) || itemSort(a, b));
