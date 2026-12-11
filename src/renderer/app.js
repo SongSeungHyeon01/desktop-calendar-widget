@@ -163,9 +163,10 @@ async function init() {
   }, { passive: true });
 
   let raf = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderView); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderChrome(); renderView(); }); });
 
   setupGrip();
+  setupSplitter();
   setupEditor();
   setupSettingsDialog();
 
@@ -284,6 +285,8 @@ function renderChrome() {
   $('#railPin').title = s.lockPosition ? '핀 꽂힘: 위치·크기 고정 (누르면 풀림)' : '핀: 위치·크기 고정';
   $('#todoBtn').classList.toggle('on', !!s.showTodoPanel);
   $('#todoPanel').hidden = !s.showTodoPanel;
+  $('#splitter').hidden = !s.showTodoPanel;
+  if (!splitterDragging) $('#todoPanel').style.width = clampPanelWidth(s.todoPanelWidth || DEFAULT_PANEL_W) + 'px';
   $$('#filterPop input').forEach((cb) => { cb.checked = !!s[cb.dataset.key]; });
 }
 
@@ -720,6 +723,45 @@ async function saveEditor() {
 function toggleFilter() {
   const pop = $('#filterPop');
   pop.hidden = !pop.hidden;
+}
+
+// ═════════ 달력 ↔ 할 일 패널 경계선 ═════════
+const DEFAULT_PANEL_W = 250;
+let splitterDragging = false;
+
+// 패널은 최소 180px, 달력 쪽은 최소 320px 남기기
+function clampPanelWidth(w) {
+  const bodyW = $('.body').clientWidth || window.innerWidth;
+  return Math.round(Math.max(180, Math.min(w, bodyW - 320)));
+}
+
+function setupSplitter() {
+  const sp = $('#splitter');
+  const panel = $('#todoPanel');
+  let frame = 0;
+  sp.addEventListener('pointerdown', (e) => {
+    sp.setPointerCapture(e.pointerId);
+    splitterDragging = true;
+    sp.classList.add('dragging');
+    document.body.classList.add('col-resizing');
+  });
+  sp.addEventListener('pointermove', (e) => {
+    if (!splitterDragging) return;
+    const right = $('.body').getBoundingClientRect().right;
+    panel.style.width = clampPanelWidth(right - e.clientX) + 'px';
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(renderView);
+  });
+  const end = () => {
+    if (!splitterDragging) return;
+    splitterDragging = false;
+    sp.classList.remove('dragging');
+    document.body.classList.remove('col-resizing');
+    api.setSettings({ todoPanelWidth: parseInt(panel.style.width, 10) });
+  };
+  sp.addEventListener('pointerup', end);
+  sp.addEventListener('pointercancel', end);
+  sp.addEventListener('dblclick', () => api.setSettings({ todoPanelWidth: DEFAULT_PANEL_W }));
 }
 
 // ═════════ 크기 조절 손잡이 ═════════

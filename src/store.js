@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   lockPosition: false,    // 핀: 위치·크기 고정 (마우스로 못 움직이게)
   view: 'month',          // day | week | month | year | list | search
   showTodoPanel: true,    // 오른쪽 할 일 패널
+  todoPanelWidth: 250,    // 할 일 패널 너비 (경계선을 끌어서 조절)
   showTodos: true,        // 달력에 할 일 표시
   showDone: true,         // 완료한 할 일도 표시
   weekNumbers: true,      // 주 번호 표시

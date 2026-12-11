@@ -414,7 +414,29 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   background: var(--band);
 }
 .todo-panel[hidden] { display: none; }
-@media (max-width: 720px) { .todo-panel { width: 200px; } }
+
+/* 달력 ↔ 할 일 패널 경계선 (끌어서 너비 조절) */
+.splitter {
+  flex: none;
+  width: 7px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+}
+.splitter::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background 0.12s;
+}
+.splitter:hover::after, .splitter.dragging::after { background: var(--accent); width: 2px; left: 2.5px; }
+.splitter[hidden] { display: none; }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
 .tp-head { display: flex; align-items: baseline; gap: 8px; padding: 0 2px 8px; flex-wrap: wrap; }
 .tp-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .tp-hol { font-size: 12px; color: var(--sun); }
